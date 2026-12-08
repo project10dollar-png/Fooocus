@@ -1,0 +1,29 @@
+name: Deploy Cloudflare image worker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare-dropbox-worker/src/**"
+      - "cloudflare-dropbox-worker/wrangler.toml"
+      - ".github/workflows/deploy-cloudflare-worker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy Worker with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: b270223265ecf81155bf4e75bba40d41
+          workingDirectory: "cloudflare-dropbox-worker"
+          command: deploy

@@ -1,6 +1,7 @@
 name = "fooocus-r2-image"
 main = "src/index.js"
 compatibility_date = "2026-12-08"
+account_id = "b270223265ecf81155bf4e75bba40d41"
 
 [ai]
 binding = "AI"
@@ -8,3 +9,6 @@ binding = "AI"
 [[r2_buckets]]
 binding = "IMAGES_BUCKET"
 bucket_name = "fooocus-images"
+
+[vars]
+R2_OBJECT_KEY = "generated/ibu-dan-anak-anjing.jpg"
