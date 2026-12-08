@@ -1,0 +1,50 @@
+name: Generate image with Cloudflare Workers AI
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Image prompt (leave blank for the default Indonesian motorbike-and-puppy scene)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call protected Cloudflare image worker
+        env:
+          WORKER_ACCESS_KEY: ${{ secrets.WORKER_ACCESS_KEY }}
+          IMAGE_PROMPT: ${{ inputs.prompt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${WORKER_ACCESS_KEY:-}" ]]; then
+            echo "::error::Missing repository Actions secret WORKER_ACCESS_KEY"
+            exit 1
+          fi
+
+          payload="$(jq -n --arg prompt "${IMAGE_PROMPT:-}" 'if $prompt == "" then {} else {prompt: $prompt} end')"
+          response="$(mktemp)"
+          status="$(curl --silent --show-error --output "$response" --write-out '%{http_code}' \
+            --request POST 'https://fooocus-r2-image.the-todays.workers.dev' \
+            --header "Authorization: Bearer ${WORKER_ACCESS_KEY}" \
+            --header 'Content-Type: application/json' \
+            --data "$payload")"
+
+          echo "Worker HTTP status: $status"
+          if [[ "$status" -lt 200 || "$status" -ge 300 ]]; then
+            cat "$response"
+            exit 1
+          fi
+
+          cat "$response"
+          jq -e '.success == true' "$response" >/dev/null || {
+            echo "::error::Worker did not confirm successful image storage."
+            exit 1
+          }
+          echo "Cloudflare confirmed image generation and R2 storage.";
