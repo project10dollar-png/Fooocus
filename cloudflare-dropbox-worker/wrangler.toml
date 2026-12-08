@@ -1,6 +1,10 @@
-name = "fooocus-dropbox-image"
+name = "fooocus-r2-image"
 main = "src/index.js"
 compatibility_date = "2026-12-08"
 
 [ai]
 binding = "AI"
+
+[[r2_buckets]]
+binding = "IMAGES_BUCKET"
+bucket_name = "fooocus-images"
