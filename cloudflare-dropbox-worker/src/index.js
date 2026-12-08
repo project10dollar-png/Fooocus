@@ -10,15 +10,21 @@ export default {
     if (!env.IMAGES_BUCKET) return Response.json({ success: false, error: "R2 binding IMAGES_BUCKET is missing." }, { status: 503 });
     let input = {};
     try { input = await request.json(); } catch {}
-    const prompt = typeof input.prompt === "string" && input.prompt.trim() ? input.prompt.trim().slice(0, 4000) : DEFAULT_PROMPT;
+    const prompt = typeof input.prompt === "string" && input.prompt.trim() ? input.prompt.trim().slice(0, 2048) : DEFAULT_PROMPT;
     try {
-      // FLUX Schnell accepts the prompt input; dimensions and step count are not valid for this model schema.
+      // FLUX Schnell returns a JSON object with the generated JPEG in a base64-encoded "image" field.
       const generated = await env.AI.run(MODEL, { prompt });
-      const imageBytes = await new Response(generated).arrayBuffer();
-      if (!imageBytes.byteLength) throw new Error("The image model returned an empty image.");
-      const key = env.R2_OBJECT_KEY || "generated/ibu-dan-anak-anjing.png";
+      if (!generated || typeof generated.image !== "string" || !generated.image.length) {
+        throw new Error("FLUX Schnell returned no base64 image data.");
+      }
+      const binary = atob(generated.image);
+      const imageBytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      if (imageBytes.byteLength < 10000) {
+        throw new Error(`Generated image is unexpectedly small (${imageBytes.byteLength} bytes); refusing to save it.`);
+      }
+      const key = env.R2_OBJECT_KEY || "generated/ibu-dan-anak-anjing.jpg";
       const object = await env.IMAGES_BUCKET.put(key, imageBytes, {
-        httpMetadata: { contentType: "image/png", cacheControl: "public, max-age=31536000, immutable" },
+        httpMetadata: { contentType: "image/jpeg", cacheControl: "public, max-age=31536000, immutable" },
         customMetadata: { model: MODEL, prompt }
       });
       return Response.json({ success: true, model: MODEL, storage: "Cloudflare R2", bucket: "fooocus-images", object_key: key, etag: object.etag, bytes: imageBytes.byteLength, message: "Image generated and saved to Cloudflare R2." });
