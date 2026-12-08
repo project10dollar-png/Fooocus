@@ -1,22 +1,19 @@
-# Fooocus → Cloudflare Workers AI → Dropbox
+# Fooocus → Cloudflare Workers AI → R2
 
-This Worker uses Cloudflare Workers AI (FLUX.1 Schnell) to generate a PNG and uploads it directly to the connected Dropbox account. It does not publish to GitHub Releases and does not run the Fooocus Python UI; it uses the image model hosted by Workers AI.
+This Worker generates a PNG with Cloudflare Workers AI (FLUX.1 Schnell) and stores it directly in the Cloudflare R2 bucket `fooocus-images`. It does not publish to GitHub Releases and does not run the Fooocus Python UI; inference is performed by Workers AI.
 
-## Required Worker secrets
+## Configuration
 
-Set these with `wrangler secret put NAME` or in Cloudflare Dashboard → Workers & Pages → fooocus-dropbox-image → Settings → Variables and Secrets:
+The R2 bucket is provisioned in the Cloudflare account and bound as `IMAGES_BUCKET` in `wrangler.toml`.
 
-- `WORKER_ACCESS_KEY`: a long random bearer key used to prevent public/unauthorized generation requests.
-- `DROPBOX_APP_KEY`: Dropbox app key.
-- `DROPBOX_APP_SECRET`: Dropbox app secret.
-- `DROPBOX_REFRESH_TOKEN`: long-lived OAuth refresh token for the Dropbox app.
+Set one secret in Cloudflare Dashboard → Workers & Pages → fooocus-r2-image → Settings → Variables and Secrets:
 
-Optional variable:
-- `DROPBOX_DESTINATION`: full Dropbox path. Defaults to `/Apps/Fooocus/ibu-dan-anak-anjing.png`. The parent folder must exist.
+- `WORKER_ACCESS_KEY`: a long random bearer key to prevent unauthorized generation requests.
 
-## Dropbox setup
+Optional Worker variable:
+- `R2_OBJECT_KEY`: object key. Defaults to `generated/ibu-dan-anak-anjing.png`.
 
-Create a Dropbox API app in the Dropbox App Console with the minimum `files.content.write` permission, authorize the account, and obtain an OAuth refresh token. Keep all credentials in Worker secrets; never commit them to this repository or send them in chat.
+No Dropbox app, OAuth token, or Dropbox credentials are required.
 
 ## Deploy
 
@@ -27,14 +24,14 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-The `AI` binding is declared in `wrangler.toml`. Workers AI usage is subject to the Cloudflare account's current free allocation and paid overage rules.
+Workers AI usage is subject to the Cloudflare account's current free allocation and paid overage rules. R2 storage and operations are subject to current R2 pricing and allowances; check the account billing page before large batches.
 
 ## Generate and save
 
 Send an authenticated POST request to the deployed Worker URL:
 
 ```sh
-curl -X POST "https://fooocus-dropbox-image.<your-subdomain>.workers.dev" \
+curl -X POST "https://fooocus-r2-image.<your-subdomain>.workers.dev" \
   -H "Authorization: Bearer $WORKER_ACCESS_KEY" \
   -H "Content-Type: application/json" \
   -d '{}'
@@ -42,4 +39,4 @@ curl -X POST "https://fooocus-dropbox-image.<your-subdomain>.workers.dev" \
 
 Optional JSON body: `{"prompt":"..."}`.
 
-The Worker returns Dropbox's saved path and file size. It does not return the image bytes or create a GitHub Release.
+The Worker returns the bucket name, object key, ETag, and byte count. The bucket remains private by default; use an authenticated Worker route or a time-limited presigned URL when you need to download an object. Do not enable public access unless intentionally required.
